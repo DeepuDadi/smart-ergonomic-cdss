@@ -1,0 +1,8 @@
+.pio/
+.vscode/
+.venv/
+__pycache__/
+*.pkl
+*.db
+*.ipch
+MASTER_RAW_DATA.csv

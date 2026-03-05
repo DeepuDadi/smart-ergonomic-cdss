@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Ergonomic Monitor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8f9fe; }
+    .card { background: #fff; border-radius: 16px; padding: 24px; border: 1px solid #f1f5f9; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02); }
+    .sidebar-item { padding: 12px 16px; margin-bottom: 8px; border-radius: 8px; cursor: pointer; color: #64748b; font-weight: 500; display:flex; align-items:center; gap:12px; transition: all .2s; }
+    .sidebar-item:hover { background:#f1f5f9; color:#334155; }
+    .sidebar-item.active { background:#1e293b; color:#fff; }
+    #fhirContent { transition: opacity .8s ease-in-out; }
+    /* Hide scrollbar for clean UI */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  </style>
+</head>
+
+<body class="h-screen flex overflow-hidden text-slate-800">
+  <!-- SIDEBAR -->
+  <aside class="w-64 bg-white border-r border-slate-100 hidden md:flex flex-col p-6">
+    
+   
+    <div class="mb-10">
+      <h2 class="text-lg font-bold text-slate-800 leading-tight">Project<br><span class="text-indigo-600">Dashboard</span></h2>
+    </div>
+
+    <nav class="flex-1">
+      <div class="sidebar-item active" id="btnDash" onclick="switchTab('dashboard')"><span>⚡</span> Live Monitor</div>
+      <div class="sidebar-item" id="btnReport" onclick="switchTab('reports')"><span>📊</span> Session Reports</div>
+    </nav>
+
+    <div class="mt-8 pt-8 border-t border-slate-100">
+      <h4 class="text-xs font-bold text-slate-400 uppercase mb-4 tracking-wide">Daily Analysis</h4>
+      <div class="bg-indigo-50 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-sm font-semibold text-indigo-900">Today's Score</span>
+          <span id="dailyScore" class="font-bold text-indigo-600">--%</span>
+        </div>
+        <div class="w-full bg-indigo-200 rounded-full h-2 mb-4">
+          <div id="dailyBar" class="bg-indigo-600 h-2 rounded-full transition-all duration-500" style="width:0%"></div>
+        </div>
+        <div class="text-xs text-indigo-700">
+          <p class="mb-1">✅ Good Posture: <span id="dailyGood">0</span> min</p>
+          <p>⚠️ Slouch/Fatigue: <span id="dailySlouch">0</span> min</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WRAPPER -->
+  <main class="flex-1 overflow-y-auto p-8 relative">
+    
+    <!-- GLOBAL HEADER -->
+    <header class="flex justify-between items-center mb-8">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-800">Smart Ergonomic CDSS</h1>
+        <p class="text-sm text-slate-500">Real-time posture tracking & FHIR Integration</p>
+      </div>
+      <div class="bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+        <div>
+          <div id="uTime" class="font-mono font-bold text-slate-700 text-lg leading-none">00:00:00</div>
+          <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Session Duration</div>
+        </div>
+      </div>
+    </header>
+
+   <!-- TAB 1: DASHBOARD -->
+    <div id="dashboardTab" class="block">
+      <!-- ROW 1 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="card">
+          <h3 class="text-slate-400 text-xs font-bold uppercase mb-4">Current Activity</h3>
+          <div class="flex items-center gap-4">
+            <div id="statusIcon" class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-2xl">⏳</div>
+            <div>
+              <h2 id="mainStatus" class="text-2xl font-bold text-slate-800">Buffering...</h2>
+              <p class="text-xs text-slate-400 mt-1">Waiting for detection...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="text-slate-400 text-xs font-bold uppercase mb-4">Forward Tilt</h3>
+          <span id="pitchVal" class="text-4xl font-bold text-indigo-600">0.0°</span>
+        </div>
+
+        <div class="card bg-slate-50 border-slate-200">
+          <h3 class="text-slate-400 text-xs font-bold uppercase mb-4">Live IMU</h3>
+          <div class="grid grid-cols-3 gap-4 text-xs font-mono text-slate-600">
+            <div><span class="block text-slate-400 mb-1">AX</span><span id="val_ax" class="font-bold text-sm">0</span></div>
+            <div><span class="block text-slate-400 mb-1">AY</span><span id="val_ay" class="font-bold text-sm">0</span></div>
+            <div><span class="block text-slate-400 mb-1">AZ</span><span id="val_az" class="font-bold text-sm">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="card lg:col-span-2">
+          <h3 class="font-bold text-lg text-slate-800 mb-6">Live Posture Trend (Last 30s)</h3>
+          <div class="h-64"><canvas id="pitchChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="font-bold text-lg text-slate-800">Ergonomic Score</h3>
+            <span class="text-xs bg-emerald-100 text-emerald-600 px-2 py-1 rounded font-bold">Real-time</span>
+          </div>
+
+          <div class="text-5xl font-bold text-slate-800 mb-8" id="scoreVal">--%</div>
+
+          <div class="space-y-6">
+            <div>
+              <div class="flex justify-between text-xs font-bold text-slate-500 mb-2">
+                <span>GOOD POSTURE</span><span id="goodPct">--%</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div id="goodBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+            </div>
+
+            <!-- Changed text to Slouch / Fatigue -->
+            <div>
+              <div class="flex justify-between text-xs font-bold text-slate-500 mb-2">
+                <span>SLOUCH / FATIGUE</span><span id="slouchPct">--%</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2">
+                <div id="slouchBar" class="bg-red-500 h-2 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-8 pt-6 border-t border-slate-100">
+            <h4 class="text-xs font-bold text-indigo-400 uppercase mb-3">Suggested Exercises</h4>
+            <ul id="exList" class="text-sm space-y-2 text-slate-600 font-medium">
+              <li>• Waiting for data...</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 3: FHIR -->
+      <div id="fhirCard" class="card border-l-4 border-indigo-500 relative overflow-hidden min-h-[260px]">
+        <div id="fhirWaiting" class="absolute inset-0 bg-white flex flex-col items-center justify-center z-10 px-6 text-center">
+          <div class="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 animate-pulse text-xl">🔒</div>
+          <p class="text-slate-500 text-sm font-medium">Patient Data Secured</p>
+          <p id="fhirWaitMsg" class="text-slate-300 text-xs mt-1">Waiting for adverse event trigger...</p>
+        </div>
+
+        <div id="fhirContent" class="opacity-0">
+          <div class="flex justify-between items-start mb-8 border-b border-slate-100 pb-6">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center text-3xl font-bold text-indigo-600" id="pAvatar">?</div>
+              <div>
+                <h3 class="text-2xl font-bold text-slate-800" id="pName">Loading...</h3>
+                <p class="text-sm text-slate-500 mt-1">ID: <span id="pId">--</span> • Age: <span id="pAge">--</span> • <span id="pGender">--</span></p>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="bg-red-50 text-red-600 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide border border-red-100">CDSS EVENT DETECTED</div>
+              <div class="text-xs text-slate-400 mt-2 font-mono" id="eventTime">At --:--:--</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div>
+              <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Key Conditions</h4>
+              <ul id="pConds" class="space-y-3"></ul>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Recent Vitals</h4>
+              <ul id="pObs" class="space-y-3"></ul>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Active Medications</h4>
+              <ul id="pMeds" class="space-y-3"></ul>
+            </div>
+            <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+              <h4 class="text-xs font-bold text-slate-500 uppercase mb-3">Data Fusion Risk</h4>
+              <div class="flex items-center gap-3 mb-3">
+                <span class="text-sm font-bold text-slate-700">Risk Level:</span>
+                <span id="riskLevel" class="px-3 py-1 rounded text-xs font-bold text-white bg-slate-400">--</span>
+              </div>
+              <p id="riskReason" class="text-sm text-slate-500 italic leading-relaxed">--</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div> <!-- End Dashboard Tab -->
+
+    <!-- TAB 2: REPORTS -->
+   
+    <div id="reportsTab" class="hidden">
+      
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Full Session Graph -->
+        <div class="card lg:col-span-2">
+          <h3 class="font-bold text-lg text-slate-800 mb-2">Full Session Pitch Analytics</h3>
+          <p class="text-sm text-slate-500 mb-6">Complete overview of postural tilt throughout the session.</p>
+          <div class="h-80 w-full">
+            <canvas id="fullPitchChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Breakdown Pie Chart -->
+        <div class="card flex flex-col items-center justify-center">
+          <h3 class="font-bold text-lg text-slate-800 mb-2 self-start w-full">Posture Breakdown</h3>
+          <p class="text-sm text-slate-500 mb-6 self-start w-full">Ratio of healthy vs risk positions.</p>
+          <div class="h-56 w-full relative">
+            <canvas id="pieChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div> <!-- End Reports Tab -->
+
+  </main>
+
+  <script>
+    // Tab Switching Logic
+    function switchTab(tabName) {
+      document.getElementById('dashboardTab').style.display = tabName === 'dashboard' ? 'block' : 'none';
+      document.getElementById('reportsTab').style.display = tabName === 'reports' ? 'block' : 'none';
+      
+      document.getElementById('btnDash').className = tabName === 'dashboard' ? 'sidebar-item active' : 'sidebar-item';
+      document.getElementById('btnReport').className = tabName === 'reports' ? 'sidebar-item active' : 'sidebar-item';
+    }
+
+    // Chart 1: Dashboard Mini Chart
+    const ctx = document.getElementById('pitchChart').getContext('2d');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: Array(30).fill(''), datasets: [{ label: 'Pitch', data: Array(30).fill(0), borderColor: '#6366f1', borderWidth: 3, backgroundColor: 'rgba(99, 102, 241, 0.1)', tension: 0.4, fill: true, pointRadius: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { y: { min: -90, max: 90, grid: { borderDash: [4, 4] } }, x: { display: false } }, plugins: { legend: { display: false } } }
+    });
+
+    // Chart 2: Full Session Report Chart
+    const ctxFull = document.getElementById('fullPitchChart').getContext('2d');
+    const fullChart = new Chart(ctxFull, {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'Pitch History', data: [], borderColor: '#8b5cf6', borderWidth: 2, tension: 0.2, pointRadius: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { y: { min: -90, max: 90 }, x: { display: false } }, plugins: { legend: { display: false } } }
+    });
+
+    // Chart 3: Posture Pie Chart
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    const pieChart = new Chart(ctxPie, {
+      type: 'doughnut',
+      data: { labels: ['Good Posture', 'Slouch/Fatigue'], datasets: [{ data: [50, 50], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // WebSocket Logic
+    const ws = new WebSocket(`ws://${window.location.hostname}:8000/ws`);
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      let status = (data.status || "Unknown").replace(/_/g, ' ');
+      status = status.charAt(0).toUpperCase() + status.slice(1);
+      const sEl = document.getElementById('mainStatus');
+      const iEl = document.getElementById('statusIcon');
+      sEl.textContent = status;
+
+      const st = status.toLowerCase();
+      if (st.includes('slouch') || st.includes('bend') || st.includes('fatigue')) { sEl.className = "text-2xl font-bold text-red-500"; iEl.textContent = "⚠️"; } 
+      else if (st.includes('good') || st.includes('perfect')) { sEl.className = "text-2xl font-bold text-emerald-600"; iEl.textContent = "✅"; } 
+      else { sEl.className = "text-2xl font-bold text-blue-600"; iEl.textContent = "🚶"; }
+
+      document.getElementById('pitchVal').textContent = (data.pitch ?? 0).toFixed(1) + "°";
+      if (data.raw) { document.getElementById('val_ax').textContent = Math.round(data.raw.acceleration_x ?? 0); document.getElementById('val_ay').textContent = Math.round(data.raw.acceleration_y ?? 0); document.getElementById('val_az').textContent = Math.round(data.raw.acceleration_z ?? 0); }
+
+      if (data.report) {
+        document.getElementById('scoreVal').textContent = data.report.score + "%";
+        document.getElementById('goodPct').textContent = data.report.good_pct + "%";
+        document.getElementById('goodBar').style.width = data.report.good_pct + "%";
+        document.getElementById('slouchPct').textContent = data.report.slouch_pct + "%";
+        document.getElementById('slouchBar').style.width = data.report.slouch_pct + "%";
+
+        const minutes = (data.report.duration_sec || 0) / 60;
+        document.getElementById('dailyScore').textContent = data.report.score + "%";
+        document.getElementById('dailyBar').style.width = data.report.score + "%";
+        document.getElementById('dailyGood').textContent = (minutes * (data.report.good_pct/100)).toFixed(1);
+        document.getElementById('dailySlouch').textContent = (minutes * (data.report.slouch_pct/100)).toFixed(1);
+
+        const ex = document.getElementById('exList'); ex.innerHTML = "";
+        (data.report.exercises || []).forEach(e => ex.innerHTML += `<li>• ${e}</li>`);
+
+        const sec = data.report.duration_sec || 0;
+        document.getElementById('uTime').textContent = `${String(Math.floor(sec/3600)).padStart(2,'0')}:${String(Math.floor((sec%3600)/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+
+        // Update Dashboard Mini Chart
+        let pts = data.report.graph_data || []; pts = pts.slice(-30);
+        while (pts.length < 30) pts.unshift(0);
+        chart.data.datasets[0].data = pts; chart.update();
+
+        // Update Reports Tab Charts
+        if (data.report.full_graph_data) {
+            fullChart.data.labels = Array(data.report.full_graph_data.length).fill('');
+            fullChart.data.datasets[0].data = data.report.full_graph_data;
+            fullChart.update();
+        }
+        pieChart.data.datasets[0].data = [data.report.good_pct, data.report.slouch_pct];
+        pieChart.update();
+      }
+
+      // FHIR LOGIC 
+      if (data.fhir && data.fhir.patient) {
+        const fhirWaiting = document.getElementById('fhirWaiting');
+        const fhirContent = document.getElementById('fhirContent');
+
+        if (!fhirWaiting.classList.contains('hidden')) {
+          fhirWaiting.classList.add('hidden');
+          setTimeout(() => fhirContent.classList.remove('opacity-0'), 50);
+        }
+
+        const pat = data.fhir.patient;
+        document.getElementById('pName').textContent = pat.name || "Unknown";
+        document.getElementById('pId').textContent = pat.id || "N/A";
+        document.getElementById('pAge').textContent = (pat.age ?? "--");
+        document.getElementById('pGender').textContent = pat.gender || "--";
+        document.getElementById('pAvatar').textContent = (pat.name && pat.name.length > 0) ? pat.name.trim().charAt(0).toUpperCase() : "?";
+
+        const cList = document.getElementById('pConds'); cList.innerHTML = "";
+        (data.fhir.conditions || []).forEach(c => cList.innerHTML += `<li class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-sm text-slate-700 font-medium">${c}</li>`);
+
+        const oList = document.getElementById('pObs'); oList.innerHTML = "";
+        (data.fhir.observations || []).forEach(o => oList.innerHTML += `<li class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-sm text-slate-700 font-medium">${o}</li>`);
+
+        const mList = document.getElementById('pMeds'); mList.innerHTML = "";
+        (data.fhir.medications || []).forEach(m => mList.innerHTML += `<li class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-sm text-slate-700 font-medium">${m}</li>`);
+
+        if (data.fhir.fusion) {
+          document.getElementById('eventTime').textContent = "At " + (data.fhir.fusion.event_time || "--:--:--");
+          const rEl = document.getElementById('riskLevel');
+          rEl.textContent = data.fhir.fusion.risk_level;
+          if (data.fhir.fusion.risk_level === "High") rEl.className = "px-3 py-1 rounded text-xs font-bold text-white bg-red-500";
+          else if (data.fhir.fusion.risk_level === "Medium") rEl.className = "px-3 py-1 rounded text-xs font-bold text-white bg-orange-400";
+          else rEl.className = "px-3 py-1 rounded text-xs font-bold text-white bg-emerald-500";
+          document.getElementById('riskReason').textContent = data.fhir.fusion.risk_reason || "--";
+        }
+      }
+    };
+  </script>
+</body>
+</html>
